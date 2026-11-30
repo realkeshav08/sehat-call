@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sehat
+      POSTGRES_PASSWORD: sehat
+      POSTGRES_DB: sehat_call
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/01_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sehat -d sehat_call"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./apps/api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://sehat:sehat@db:5432/sehat_call
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODELS: ${GEMINI_MODELS:-gemini-2.5-flash-lite,gemini-2.5-flash,gemini-3-flash-preview}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      SOFT_HOLD_SECONDS: "300"
+      MEAN_CONSULT_MINUTES: "12"
+      TELEPHONY_CHAIN: ${TELEPHONY_CHAIN:-exotel,browser}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      EXOTEL_API_KEY: ${EXOTEL_API_KEY:-}
+      EXOTEL_API_TOKEN: ${EXOTEL_API_TOKEN:-}
+      EXOTEL_SID: ${EXOTEL_SID:-}
+      EXOTEL_VIRTUAL_NUMBER: ${EXOTEL_VIRTUAL_NUMBER:-}
+      EXOTEL_SUBDOMAIN: ${EXOTEL_SUBDOMAIN:-api.exotel.com}
+      EXOTEL_STREAM_TOKEN: ${EXOTEL_STREAM_TOKEN:-}
+      EXOTEL_APP_ID: ${EXOTEL_APP_ID:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./apps/web
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
